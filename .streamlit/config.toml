@@ -10,3 +10,17 @@ enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+# Restrained: slate-tinted neutrals, one burnt-orange accent (white text passes 4.5:1).
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#EDF1F5"
+textColor = "#1E293B"
+borderColor = "#D5DCE4"
+showWidgetBorder = true
+baseRadius = "0.375rem"
+
+[theme.sidebar]
+backgroundColor = "#EDF1F5"

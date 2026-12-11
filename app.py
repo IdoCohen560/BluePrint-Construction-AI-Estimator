@@ -19,14 +19,14 @@ ROOT = Path(__file__).resolve().parent
 
 
 def main() -> None:
-    st.set_page_config(page_title="Blueprint Material Estimator", layout="wide")
-    st.title("Blueprint wall takeoff and material assistant")
+    st.set_page_config(page_title="BluePrint Estimator", page_icon=":material/architecture:", layout="wide")
+    st.title("BluePrint takeoff estimator")
     st.caption(
-        "**Step 1:** Upload your materials catalog. **Step 2:** Add drawings or ZIPs. "
-        "Scale is **inferred per file**. For **folder upload**, use the Flask app: `python web_flask.py`."
+        "Upload a materials catalog and your drawings. BluePrint detects walls, reads each sheet's scale, "
+        "and suggests one material per trade."
     )
 
-    st.subheader("Step 1 — Materials catalog")
+    st.subheader("1. Materials catalog")
     st.caption(
         "Choose a **CSV**, **Word (.docx)**, or **PDF** first. "
         "Use a **table** with a **type** column for multiple trades; line-only lists use one trade (`misc`) until you add a priced table."
@@ -44,7 +44,7 @@ def main() -> None:
         )
         return
 
-    st.subheader("Step 2 — Drawings and archives")
+    st.subheader("2. Drawings and archives")
     st.caption("Add at least one blueprint file or a ZIP of drawings.")
 
     drawings = st.file_uploader(
@@ -91,7 +91,7 @@ def main() -> None:
     mat_name = materials_file.name if materials_file else None
 
     if not run:
-        st.warning("Click **Run analysis on all files** to process.")
+        st.caption("Click **Run analysis on all files** to process.")
         st.caption(f"Queued: **{len(files)}** upload item(s) (ZIPs expand to multiple drawings).")
         return
 
@@ -117,8 +117,7 @@ def main() -> None:
     st.subheader("Per-file results")
     st.caption(
         "Wall detection runs on every uploaded sheet. Use the **'Include in bid'** "
-        "checkbox to pick which pages count. The classifier hint (✓ likely floor plan / "
-        "⚠ may not be a floor plan) is just a suggestion — you choose."
+        "checkbox to pick which pages count. The floor-plan hint on each sheet is a suggestion; you choose."
     )
     rows = []
     for fr in res["files"]:
@@ -160,8 +159,8 @@ def main() -> None:
         was_skipped = method == "skipped_non_floor_plan"
 
         if was_skipped:
-            with st.expander(f"⏭️ {fr['filename']}  —  skipped (not a floor plan)", expanded=False):
-                st.warning(fr.get("scale_summary", "Skipped — not a floor plan"))
+            with st.expander(f"{fr['filename']} · skipped (not a floor plan)", expanded=False, icon=":material/skip_next:"):
+                st.warning(fr.get("scale_summary", "Skipped: not a floor plan"))
                 st.caption(
                     "If this is actually a floor plan and you want it processed, "
                     "re-upload it after renaming so the filename contains "
@@ -174,12 +173,13 @@ def main() -> None:
 
         hint = wall_info.get("classifier_hint", {})
         suggested = hint.get("suggested_run", True)
-        hint_label = ("✓ likely floor plan" if suggested
-                       else f"⚠ may not be a floor plan: {hint.get('reason','')}")
+        hint_label = ("likely floor plan" if suggested
+                       else f"may not be a floor plan: {hint.get('reason','')}")
         default = st.session_state["include_in_bid"].get(fr["filename"], suggested)
-        with st.expander(f"{fr['filename']}  —  {hint_label}", expanded=suggested):
+        with st.expander(f"{fr['filename']} · {hint_label}", expanded=suggested,
+                         icon=":material/check_circle:" if suggested else ":material/warning:"):
             include = st.checkbox(
-                "✅ Include this page in bid total",
+                "Include this page in bid total",
                 value=default,
                 key=f"inc_{fr['filename']}",
                 help="The classifier suggestion is just a hint. You decide.",
@@ -202,21 +202,22 @@ def main() -> None:
             if hires_png:
                 d1, d2 = st.columns(2)
                 d1.download_button(
-                    "⬇ Download high-res PNG (1920px)",
+                    "High-res PNG (1920px)",
+                    icon=":material/download:",
                     data=hires_png,
                     file_name=f"{fr['filename'].rsplit('.',1)[0]}_walls.png",
                     mime="image/png",
                 )
                 if hires_pdf:
                     d2.download_button(
-                        "⬇ Download PDF (Acrobat)",
+                        "PDF (Acrobat)",
+                        icon=":material/download:",
                         data=hires_pdf,
                         file_name=f"{fr['filename'].rsplit('.',1)[0]}_walls.pdf",
                         mime="application/pdf",
                     )
                 st.caption(
-                    "Open the downloaded PNG or PDF in your viewer to zoom in — "
-                    "browsers handle that better than the in-page widget."
+                    "Open the downloaded PNG or PDF in your viewer to zoom in."
                 )
 
             if fr.get("ranked_html"):
@@ -232,8 +233,9 @@ def main() -> None:
     incl_files = [fr for fr in res["files"] if fr.get("ok") and fr["filename"] in included]
     incl_lf = sum(fr.get("linear_ft", 0.0) for fr in incl_files)
     incl_wa = sum(fr.get("wall_area", 0.0) for fr in incl_files)
-    st.metric(f"Total linear feet ({len(incl_files)} sheet(s) included)", f"{incl_lf:,.2f} ft")
-    st.metric("Total rough wall area (one side)", f"{incl_wa:,.1f} sq ft")
+    t1, t2 = st.columns(2)
+    t1.metric(f"Linear feet ({len(incl_files)} sheet(s) included)", f"{incl_lf:,.2f} ft")
+    t2.metric("Rough wall area (one side)", f"{incl_wa:,.1f} sq ft")
 
     # Stucco-only takeoff (from trained classifier), respecting user picks
     stucco_lf = sum(fr.get("stucco_linear_ft", 0.0) for fr in incl_files)
@@ -270,6 +272,7 @@ def main() -> None:
         xlsx_bytes = web_core.build_estimation_excel_bytes(proj)
         st.download_button(
             label="Download estimation as Excel",
+            icon=":material/download:",
             data=xlsx_bytes,
             file_name="material_estimation.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

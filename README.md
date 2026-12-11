@@ -2,36 +2,36 @@
 
 # BluePrint Construction AI Estimator
 
-**Turn a floor-plan drawing into a material and cost estimate** — extract wall geometry from blueprint images with classical computer vision, convert pixel lengths to real feet using the drawing's scale, then predict material match and roll up cost with tree-based ML.
+**Upload construction drawings, get a wall takeoff and a priced material list.** BluePrint finds walls with computer vision, reads each sheet's drawing scale from the title block, and ranks one material per trade with tree-based models.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&logo=opencv&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+![Python](https://img.shields.io/badge/python-3.10+-3776ab?style=flat-square&logo=python&logoColor=white)
+![OpenCV](https://img.shields.io/badge/vision-OpenCV-5c3ee8?style=flat-square&logo=opencv&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/ML-scikit--learn-f7931e?style=flat-square&logo=scikitlearn&logoColor=white)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit_%2B_Flask-c2410c?style=flat-square&logo=streamlit&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-3da638?style=flat-square)
+
+<br>
+
+<img src="docs/media/results.png" alt="BluePrint results for the bundled sample: scale read as 1/4 inch = 1 foot, detected walls drawn in green over the plan, and one suggested material per trade" width="760" />
+
+<sub>Real run on the bundled <code>data/blueprints/sample_floor_plan.pdf</code> with <code>data/materials/materials_sample.csv</code>.</sub>
 
 </div>
 
 ---
 
-A supervised-learning pipeline that estimates construction materials and cost directly from blueprint drawings. It ingests raster (PNG/JPG/PDF) or vector (DXF) plans, detects walls with Hough-line CV (plus an optional tree-based patch classifier), infers the drawing scale per file — from PDF text, OCR on title-block crops, or documented defaults — converts wall runs to linear feet, then trains **Decision Tree** and **Random Forest** models on tabular material data to predict match/no-match and produce a deterministic cost roll-up.
+Built for **CSUN Introduction to Machine Learning (Fall 2026)** by Ido Cohen & Sannia Jean. Estimators spend hours measuring walls by hand on plan sets; BluePrint automates the first pass so a person reviews numbers instead of producing them.
 
-Built for **CSUN — Introduction to Machine Learning (Fall 2026)** by Ido Cohen & Sannia Jean. The project is organized both as a teaching notebook series (five ordered notebooks) and as two runnable web apps for batch drawing uploads.
+## Features
 
-## How it works
+- **Wall detection** on PDF, PNG, JPG, DXF, and vector JSON sheets: Canny + Hough line extraction, a wall graph, and an in-image Random Forest that filters non-wall lines using pseudo-labels
+- **Automatic scale per sheet**: regex over PDF text (`1/4" = 1'-0"` style notes), Tesseract OCR on title-block crops for scans, then documented defaults, each with a confidence score
+- **Material ranking**: Decision Tree vs Random Forest (grid-searched) predict which catalog SKU matches the job, one per trade, with a deterministic cost roll-up
+- **Batch uploads**: many files at once, ZIP archives, and whole folders (Flask UI), with a per-sheet "include in bid" toggle
+- **Exports**: high-res wall overlays (PNG/PDF), an Excel estimate, and a populated bid spreadsheet
+- **Optional Claude vision filter**: with `ANTHROPIC_API_KEY` set, a vision model labels each sheet and crops to the building before takeoff; without it the pipeline runs unchanged
 
-The pipeline runs in five stages, mirrored by the notebooks in [`notebooks/`](notebooks/):
-
-1. **Ingest** — load a synthetic or real floor plan (raster or vector) → `01_ingest_synthetic.ipynb`
-2. **Wall graph** — Hough line detection builds a wall graph; optional Random Forest patch model → `02_wall_graph.ipynb`
-3. **Scale & quantities** — feet-per-pixel / architectural scale, derive linear feet → `03_scale_quantities.ipynb`
-4. **Materials & trees** — Decision Tree vs Random Forest, metrics, cost roll-up → `04_materials_trees.ipynb`
-5. **Future work** — KNN / neural-net comparison placeholder (Phase 2) → `05_future_algorithms.ipynb`
-
-Scale is **inferred per file** (PDF text regex → OCR on title-block crops → vector units → documented defaults), with a confidence level shown in the results. The models predict material **match**, not price; unit costs come from a materials CSV and the roll-up is deterministic.
-
-## Setup
+## Quick start
 
 Requires **Python 3.10+**.
 
@@ -39,19 +39,35 @@ Requires **Python 3.10+**.
 git clone https://github.com/IdoCohen560/BluePrint-Construction-AI-Estimator.git
 cd BluePrint-Construction-AI-Estimator
 python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -U pip
-pip install -e .
-pip install -r requirements.txt
+pip install -e . -r requirements.txt
+python -m streamlit run app.py
 ```
 
-## Quick check (no browser)
+Open **http://127.0.0.1:8501**, upload `data/materials/materials_sample.csv` as the catalog, then `data/blueprints/sample_floor_plan.pdf` as a drawing, and click **Run analysis on all files**.
 
-```bash
-python run_demo.py
+No browser? `python run_demo.py` runs ingest, wall detection, scale, the tree models, and a cost roll-up in the terminal.
+
+## How it works
+
+```
+upload (PDF / image / DXF / ZIP / folder)
+  -> ingest: rasterize or read vectors            ingest_raster.py, ingest_vector.py
+  -> sheet hint + building crop                   sheet_classifier.py, building_isolator.py, vision_llm_filter.py
+  -> wall detection: Hough + wall graph + RF      wall_detector.py, wall_graph_cv.py, wall_ml.py
+  -> scale: PDF text / OCR / defaults             scale_inference.py
+  -> quantities: linear ft, wall area             scale_qty.py
+  -> material match: Decision Tree vs RF          train_trees.py, web_core.rank_materials_multi_trade
+  -> cost roll-up + Excel / bid export            cost.py, bid_writer.py
 ```
 
-Prints ingest, wall detection, scale, tree-model metrics, and a toy cost roll-up in the terminal.
+Both UIs (`app.py` for Streamlit, `web_flask.py` for Flask) call the same batch API, `web_core.run_project`. The server only reads the bytes you upload; it never browses folders on disk.
+
+## Known limitations
+
+- Wall detection traces the outline of thick walls on both faces and can miss thin partitions. On the bundled sample it reports **202 LF against 139 LF actual**, so treat totals as a first pass for review, not a final bid.
+- The material models predict **match / no match** against your catalog. Prices come from the catalog CSV, not from the model.
 
 ## Web apps
 
@@ -64,7 +80,7 @@ pip install streamlit
 python -m streamlit run app.py
 ```
 
-Open **http://127.0.0.1:8501** (use `127.0.0.1`, not `localhost`, if you hit connection errors). The bundled [`.streamlit/config.toml`](.streamlit/config.toml) binds the server to `127.0.0.1:8501`. Choose many drawings at once (PDF, PNG, JPG, JSON, DXF) or upload `.zip` archives; set ceiling height, material category, and an optional materials CSV in the sidebar.
+Open **http://127.0.0.1:8501** (use `127.0.0.1`, not `localhost`, if you hit connection errors). Upload a materials catalog first (CSV, DOCX, or PDF), then many drawings at once (PDF, PNG, JPG, JSON, DXF) or `.zip` archives; ceiling height is in the sidebar. [`.streamlit/config.toml`](.streamlit/config.toml) sets headless mode, an 80 MB upload limit, and the app theme.
 
 **Flask** — folder + multi-file + ZIP upload:
 
@@ -86,7 +102,7 @@ pip install notebook
 jupyter notebook notebooks
 ```
 
-Run them in order (1 → 5). Notebooks are committed **without heavy execution outputs** so diffs stay small — re-run locally for full results.
+Run them in order: `01_ingest_synthetic` (ingest), `02_wall_graph` (Hough wall graph + RF patch model), `03_scale_quantities` (scale and linear feet), `04_materials_trees` (Decision Tree vs Random Forest, cost roll-up), `05_future_algorithms` (KNN / neural-net placeholder). Notebooks are committed **without heavy execution outputs** so diffs stay small — re-run locally for full results.
 
 ## Assumptions
 
@@ -103,6 +119,8 @@ Run them in order (1 → 5). Notebooks are committed **without heavy execution o
 | Ingest | PyMuPDF, pypdf, pdfplumber (PDF), ezdxf (DXF), pytesseract (OCR) |
 | Web | Streamlit, Flask |
 | Data / notebooks | NumPy, pandas, matplotlib, seaborn, Jupyter |
+| Optional vision filter | Anthropic SDK (Claude), enabled by `ANTHROPIC_API_KEY` |
+| Export | openpyxl (Excel), python-docx |
 
 ## Project structure
 
@@ -114,7 +132,8 @@ BluePrint-Construction-AI-Estimator/
 ├── web_flask.py / web_core.py # Flask app + shared batch API
 ├── run_demo.py                # Terminal end-to-end demo
 ├── scripts/                   # Training, calibration, validation
-├── data/                      # Blueprints, labels, materials CSV
+├── data/                      # Sample drawing, labels, materials CSV
+├── docs/media/                # README screenshots
 └── pyproject.toml
 ```
 
