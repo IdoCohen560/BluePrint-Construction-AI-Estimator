@@ -35,7 +35,7 @@ def segments_from_image_hough(
     out: list[Segment] = []
     if lines is None:
         return out
-    for ln in lines[:, 0]:
+    for ln in lines.reshape(-1, 4):  # OpenCV 4 returns (N,1,4), OpenCV 5 returns (N,4)
         x1, y1, x2, y2 = ln.tolist()
         out.append(
             Segment(
