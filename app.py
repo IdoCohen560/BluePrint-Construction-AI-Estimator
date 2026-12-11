@@ -145,7 +145,20 @@ def main() -> None:
                 "conf": round(fr.get("scale_confidence", 0), 2),
             }
         )
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(
+        rows,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "file": "Sheet",
+            "status": "Status",
+            "detail": "Detail",
+            "linear_ft": st.column_config.NumberColumn("Linear ft", format="%.2f"),
+            "wall_area": st.column_config.NumberColumn("Wall area (sq ft)", format="%.1f"),
+            "scale": "Scale (method and note)",
+            "conf": st.column_config.NumberColumn("Scale confidence", format="%.2f"),
+        },
+    )
 
     # Collect per-file include flags so totals reflect user picks.
     if "include_in_bid" not in st.session_state:
@@ -268,6 +281,14 @@ def main() -> None:
             proj.get("ranked_records") or [],
             use_container_width=True,
             hide_index=True,
+            column_config={
+                "material_id": "SKU",
+                "material_type": "Trade",
+                "p_match": st.column_config.NumberColumn("Match probability", format="%.2f"),
+                "unit": "Unit",
+                "unit_cost_usd": st.column_config.NumberColumn("Unit cost", format="$%.2f"),
+                "rough_line_usd": st.column_config.NumberColumn("Rough line total", format="$%.2f"),
+            },
         )
         xlsx_bytes = web_core.build_estimation_excel_bytes(proj)
         st.download_button(
