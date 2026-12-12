@@ -26,7 +26,7 @@ Built for **CSUN Introduction to Machine Learning (Fall 2026)** by Ido Cohen & S
 
 - **Wall detection** on PDF, PNG, and JPG sheets (DXF and vector JSON are read as line geometry, not image-detected): Canny + Hough line extraction, a wall graph, and an in-image Random Forest that filters non-wall lines using pseudo-labels
 - **Automatic scale per sheet**: regex over PDF text (`1/4" = 1'-0"` style notes), Tesseract OCR on title-block crops for scans, then documented defaults, each with a confidence score
-- **Material ranking**: a Random Forest predicts which catalog SKU matches the job, one per trade, with a rough cost per line (the Decision Tree vs Random Forest comparison runs in `run_demo.py` and the notebooks)
+- **Material ranking**: a Random Forest predicts which catalog SKU matches the job, one per trade, with a rough cost per line priced from the takeoff: LF items by length, area items by wall area, sheet goods by sheets needed. Volume and count units (concrete by the cy, fixtures by the each) show "quantity needed" instead of a price, since walls alone give no volume or count (the Decision Tree vs Random Forest comparison runs in `run_demo.py` and the notebooks)
 - **Batch uploads**: many files at once and ZIP archives (both UIs), whole folders (Flask UI), and a per-sheet "include in bid" toggle (Streamlit)
 - **Exports**: an Excel estimate (both UIs); high-res wall overlays (PNG/PDF) and a populated bid spreadsheet (Streamlit)
 - **Optional Claude vision filter**: with `ANTHROPIC_API_KEY` set, a vision model labels each sheet and crops to the building before takeoff; without it the pipeline runs unchanged

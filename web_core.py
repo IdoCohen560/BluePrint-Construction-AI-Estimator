@@ -204,7 +204,7 @@ def rank_materials_for_job(
         pr = model.predict_proba(Xrow)[0]
         p_match = float(pr[1]) if len(pr) > 1 else float(pr[0])
         unit_cost = float(m.get("unit_cost_usd", 0) or 0)
-        est = _rough_line_usd(m, unit_cost, linear_ft, ceiling_ft)
+        est, quantity = _rough_line(m, unit_cost, linear_ft, ceiling_ft)
         rows.append(
             {
                 "material_id": m["material_id"],
@@ -212,26 +212,37 @@ def rank_materials_for_job(
                 "p_match": p_match,
                 "unit": m.get("unit", ""),
                 "unit_cost_usd": unit_cost,
-                "rough_line_usd": round(est, 2),
+                "quantity": quantity,
+                "rough_line_usd": None if est is None else round(est, 2),
             }
         )
     return pd.DataFrame(rows).sort_values("p_match", ascending=False).reset_index(drop=True)
 
 
-def _rough_line_usd(m, unit_cost: float, linear_ft: float, ceiling_ft: float) -> float:
-    """Rough line total: length units x LF, area units x wall area, sheets x sheets needed."""
+def _rough_line(m, unit_cost: float, linear_ft: float, ceiling_ft: float) -> tuple[float | None, str]:
+    """(rough line total, quantity it prices) from the wall takeoff.
+
+    Length units x LF, area units x wall area, sheets x sheets needed. Volume and
+    count units (cy, each, ...) cannot be derived from walls alone (no thickness,
+    no fixture count), so they get no price and say so instead of pricing one unit.
+    """
     unit = str(m.get("unit", "lf")).lower()
     area = linear_ft * ceiling_ft
     if unit in ("lf", "linear_ft", "ft"):
-        return linear_ft * unit_cost
+        return linear_ft * unit_cost, f"{linear_ft:,.0f} LF"
     if unit in ("sqft", "sf"):
-        return area * unit_cost
+        return area * unit_cost, f"{area:,.0f} sq ft"
     sheet_sqft = float(m.get("size_value", 0) or 0)
     if unit == "sheet" and sheet_sqft > 0:
         # size_value is the sheet's coverage in sq ft (32 = 4x8)
-        return math.ceil(area / sheet_sqft) * unit_cost
-    # shortcut: other units (cy, count) price one unit; the wall takeoff has no volume/count to multiply by
-    return unit_cost
+        sheets = math.ceil(area / sheet_sqft)
+        return sheets * unit_cost, f"{sheets} sheets"
+    return None, f"quantity needed ({unit or 'unit'})"
+
+
+def _usd_or_none(v) -> float | None:
+    """Rough total as a float, or None for unpriced (quantity needed) lines."""
+    return None if v is None or pd.isna(v) else float(v)
 
 
 def rank_materials_multi_trade(
@@ -262,7 +273,7 @@ def rank_materials_multi_trade(
         pr = model.predict_proba(Xrow)[0]
         p_match = float(pr[1]) if len(pr) > 1 else float(pr[0])
         unit_cost = float(m.get("unit_cost_usd", 0) or 0)
-        est = _rough_line_usd(m, unit_cost, linear_ft, ceiling_ft)
+        est, quantity = _rough_line(m, unit_cost, linear_ft, ceiling_ft)
         rows.append(
             {
                 "material_id": m["material_id"],
@@ -270,7 +281,8 @@ def rank_materials_multi_trade(
                 "p_match": p_match,
                 "unit": m.get("unit", ""),
                 "unit_cost_usd": unit_cost,
-                "rough_line_usd": round(est, 2),
+                "quantity": quantity,
+                "rough_line_usd": None if est is None else round(est, 2),
             }
         )
     df = pd.DataFrame(rows)
@@ -474,11 +486,11 @@ def run_single_file(
         else:
             top = ranked.iloc[0]
             ranked_html = ranked.to_html(
-                classes="data", index=False, float_format=lambda x: f"{x:.4f}"
+                classes="data", index=False, float_format=lambda x: f"{x:.4f}", na_rep="-"
             )
             top_material_id = str(top["material_id"])
             top_p_match = float(top["p_match"])
-            top_rough_usd = float(top["rough_line_usd"])
+            top_rough_usd = _usd_or_none(top["rough_line_usd"])
     else:
         ranked_html = ""
         top_material_id = None
@@ -659,10 +671,10 @@ def project_rollup(
         "materials_enabled": True,
         "ranking_mode": "one_row_per_material_type",
         "ranked_html": ranked_proj.to_html(
-            classes="data", index=False, float_format=lambda x: f"{x:.4f}"
+            classes="data", index=False, float_format=lambda x: f"{x:.4f}", na_rep="-"
         ),
         "ranked_records": ranked_proj.to_dict(orient="records"),
         "top_material_id": None if top is None else str(top["material_id"]),
         "top_p_match": None if top is None else float(top["p_match"]),
-        "top_rough_usd": None if top is None else float(top["rough_line_usd"]),
+        "top_rough_usd": None if top is None else _usd_or_none(top["rough_line_usd"]),
     }

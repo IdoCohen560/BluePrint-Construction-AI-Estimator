@@ -109,7 +109,7 @@ PAGE = """
   <div class="ok">
     {% if result.proj_top_id %}
     Highest-confidence pick: <strong>{{ result.proj_top_id }}</strong> — P≈{{ result.proj_top_p | round(3) }},
-    rough ≈ ${{ result.proj_top_usd | round(2) }}
+    {% if result.proj_top_usd is not none %}rough ≈ ${{ result.proj_top_usd | round(2) }}{% else %}quantity needed (no volume or count in the takeoff){% endif %}
     {% else %}
     No ranked rows (check catalog).
     {% endif %}

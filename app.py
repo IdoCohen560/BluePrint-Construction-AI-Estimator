@@ -302,6 +302,7 @@ def main() -> None:
                 "p_match": st.column_config.NumberColumn("Match probability", format="%.2f"),
                 "unit": "Unit",
                 "unit_cost_usd": st.column_config.NumberColumn("Unit cost", format="$%.2f"),
+                "quantity": "Quantity priced",
                 "rough_line_usd": st.column_config.NumberColumn("Rough line total", format="$%.2f"),
             },
         )
@@ -319,7 +320,9 @@ def main() -> None:
             st.success(
                 f"**{n_trades} trade(s)** in assembly suggestion. "
                 f"Highest-confidence pick: **{top_id}** "
-                f"(P≈{proj['top_p_match']:.2f}, rough ≈ ${proj['top_rough_usd']:.2f})."
+                f"(P≈{proj['top_p_match']:.2f}, "
+                + (f"rough ≈ ${proj['top_rough_usd']:.2f})." if proj.get("top_rough_usd") is not None
+                   else "quantity needed: the takeoff has no volume or count for this unit).")
             )
         else:
             st.success(f"Catalog loaded; **{n_trades}** trade row(s) in the table above.")
