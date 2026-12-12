@@ -38,7 +38,7 @@ Requires **Python 3.10+**.
 ```bash
 git clone https://github.com/IdoCohen560/BluePrint-Construction-AI-Estimator.git
 cd BluePrint-Construction-AI-Estimator
-python -m venv .venv
+python3 -m venv .venv          # Windows: py -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -U pip
 pip install -e . -r requirements.txt

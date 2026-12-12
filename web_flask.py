@@ -57,6 +57,7 @@ PAGE = """
     table.data { border-collapse: collapse; width: 100%; margin-top: 1rem; font-size: 0.88rem; }
     table.data th, table.data td { border: 1px solid #ccc; padding: 0.35rem 0.5rem; text-align: left; }
     table.data th { background: #f0f0f0; }
+    @media (max-width: 640px) { table.data { display: block; overflow-x: auto; } }
     .err { color: #b00020; background: #ffeaea; padding: 1rem; border-radius: 6px; }
     .ok { background: #e8f5e9; padding: 1rem; border-radius: 6px; margin-top: 1rem; }
     img { max-width: 100%; height: auto; border: 1px solid #ddd; }

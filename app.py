@@ -90,19 +90,26 @@ def main() -> None:
     mat_bytes = materials_file.getvalue() if materials_file else None
     mat_name = materials_file.name if materials_file else None
 
-    if not run:
+    # Keep the last result across reruns: every download, checkbox and the bid
+    # button rerun this script, and without this the results vanished on click.
+    inputs_key = hash((tuple(files), float(ceiling_ft), mat_name, mat_bytes))
+    if run:
+        with st.spinner("Processing…"):
+            res = web_core.run_project(
+                files,
+                ceiling_ft=float(ceiling_ft),
+                materials_bytes=mat_bytes,
+                materials_filename=mat_name,
+                dpi=web_core.DEFAULT_RASTER_DPI,
+            )
+        st.session_state["last_run"] = (inputs_key, res)
+
+    last = st.session_state.get("last_run")
+    if not last or last[0] != inputs_key:
         st.caption("Click **Run analysis on all files** to process.")
         st.caption(f"Queued: **{len(files)}** upload item(s) (ZIPs expand to multiple drawings).")
         return
-
-    with st.spinner("Processing…"):
-        res = web_core.run_project(
-            files,
-            ceiling_ft=float(ceiling_ft),
-            materials_bytes=mat_bytes,
-            materials_filename=mat_name,
-            dpi=web_core.DEFAULT_RASTER_DPI,
-        )
+    res = last[1]
 
     if not res.get("ok"):
         st.error(res.get("error", "Unknown error"))
@@ -235,7 +242,7 @@ def main() -> None:
 
             if fr.get("ranked_html"):
                 st.markdown("**Suggested materials (this file, one per trade)**", unsafe_allow_html=True)
-                st.markdown(fr["ranked_html"], unsafe_allow_html=True)
+                st.markdown(f"<div style=\"overflow-x:auto\">{fr['ranked_html']}</div>", unsafe_allow_html=True)
             else:
                 st.caption("No per-file ranking rows for this sheet.")
 

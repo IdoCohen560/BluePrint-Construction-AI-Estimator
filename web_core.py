@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import math
 import io
 import zipfile
 from pathlib import Path
@@ -203,13 +204,7 @@ def rank_materials_for_job(
         pr = model.predict_proba(Xrow)[0]
         p_match = float(pr[1]) if len(pr) > 1 else float(pr[0])
         unit_cost = float(m.get("unit_cost_usd", 0) or 0)
-        unit = str(m.get("unit", "lf")).lower()
-        if unit in ("lf", "linear_ft", "ft"):
-            est = linear_ft * unit_cost
-        elif unit in ("sqft", "sf"):
-            est = linear_ft * ceiling_ft * unit_cost
-        else:
-            est = unit_cost
+        est = _rough_line_usd(m, unit_cost, linear_ft, ceiling_ft)
         rows.append(
             {
                 "material_id": m["material_id"],
@@ -221,6 +216,22 @@ def rank_materials_for_job(
             }
         )
     return pd.DataFrame(rows).sort_values("p_match", ascending=False).reset_index(drop=True)
+
+
+def _rough_line_usd(m, unit_cost: float, linear_ft: float, ceiling_ft: float) -> float:
+    """Rough line total: length units x LF, area units x wall area, sheets x sheets needed."""
+    unit = str(m.get("unit", "lf")).lower()
+    area = linear_ft * ceiling_ft
+    if unit in ("lf", "linear_ft", "ft"):
+        return linear_ft * unit_cost
+    if unit in ("sqft", "sf"):
+        return area * unit_cost
+    sheet_sqft = float(m.get("size_value", 0) or 0)
+    if unit == "sheet" and sheet_sqft > 0:
+        # size_value is the sheet's coverage in sq ft (32 = 4x8)
+        return math.ceil(area / sheet_sqft) * unit_cost
+    # shortcut: other units (cy, count) price one unit; the wall takeoff has no volume/count to multiply by
+    return unit_cost
 
 
 def rank_materials_multi_trade(
@@ -251,13 +262,7 @@ def rank_materials_multi_trade(
         pr = model.predict_proba(Xrow)[0]
         p_match = float(pr[1]) if len(pr) > 1 else float(pr[0])
         unit_cost = float(m.get("unit_cost_usd", 0) or 0)
-        unit = str(m.get("unit", "lf")).lower()
-        if unit in ("lf", "linear_ft", "ft"):
-            est = linear_ft * unit_cost
-        elif unit in ("sqft", "sf"):
-            est = linear_ft * ceiling_ft * unit_cost
-        else:
-            est = unit_cost
+        est = _rough_line_usd(m, unit_cost, linear_ft, ceiling_ft)
         rows.append(
             {
                 "material_id": m["material_id"],
