@@ -127,8 +127,9 @@ def main() -> None:
 
     st.subheader("Per-file results")
     st.caption(
-        "Wall detection runs on every uploaded sheet. Use the **'Include in bid'** "
-        "checkbox to pick which pages count. The floor-plan hint on each sheet is a suggestion; you choose."
+        "Wall detection runs on every uploaded sheet. Use **Include this page in bid total** "
+        "to pick which pages count toward the project totals and material estimate. "
+        "The floor-plan hint on each sheet is a suggestion; you choose."
     )
     rows = []
     for fr in res["files"]:
