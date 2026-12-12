@@ -288,7 +288,9 @@ def main() -> None:
             st.error(f"Bid template missing: {e}")
 
     st.subheader("Project material estimation")
-    if proj.get("materials_enabled"):
+    if not incl_files:
+        st.info("No sheets are included in the bid. Tick at least one sheet above to estimate materials.")
+    elif proj.get("materials_enabled"):
         st.dataframe(
             proj.get("ranked_records") or [],
             use_container_width=True,
