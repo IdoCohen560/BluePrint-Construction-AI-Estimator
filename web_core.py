@@ -618,56 +618,51 @@ def run_project(
             total_linear += float(one["linear_ft"])
             total_area += float(one["wall_area"])
 
-    if catalog is None or catalog.empty:
-        return {
-            "ok": True,
-            "error": None,
-            "files": file_rows,
-            "project": {
-                "total_linear_ft": total_linear,
-                "total_wall_area": total_area,
-                "file_count": len(entries),
-                "materials_enabled": False,
-                "ranking_mode": "none",
-                "ranked_html": "",
-                "ranked_records": [],
-                "top_material_id": None,
-                "top_p_match": None,
-                "top_rough_usd": None,
-            },
-        }
-
-    model, _ = load_trained_rf()
-    ranked_proj = rank_materials_multi_trade(
-        model, catalog, total_linear, float(ceiling_ft)
-    )
-    if ranked_proj.empty:
-        top_material_id = None
-        top_p_match = None
-        top_rough_usd = None
-    else:
-        top = ranked_proj.iloc[0]
-        top_material_id = str(top["material_id"])
-        top_p_match = float(top["p_match"])
-        top_rough_usd = float(top["rough_line_usd"])
-    ranked_records = ranked_proj.to_dict(orient="records")
-
     return {
         "ok": True,
         "error": None,
         "files": file_rows,
-        "project": {
+        "catalog": catalog,
+        "project": project_rollup(catalog, total_linear, total_area, len(entries), ceiling_ft),
+    }
+
+
+def project_rollup(
+    catalog: pd.DataFrame | None,
+    total_linear: float,
+    total_area: float,
+    file_count: int,
+    ceiling_ft: float,
+) -> dict[str, Any]:
+    """Project totals plus one ranked SKU per trade for the given linear feet."""
+    if catalog is None or catalog.empty:
+        return {
             "total_linear_ft": total_linear,
             "total_wall_area": total_area,
-            "file_count": len(entries),
-            "materials_enabled": True,
-            "ranking_mode": "one_row_per_material_type",
-            "ranked_html": ranked_proj.to_html(
-                classes="data", index=False, float_format=lambda x: f"{x:.4f}"
-            ),
-            "ranked_records": ranked_records,
-            "top_material_id": top_material_id,
-            "top_p_match": top_p_match,
-            "top_rough_usd": top_rough_usd,
-        },
+            "file_count": file_count,
+            "materials_enabled": False,
+            "ranking_mode": "none",
+            "ranked_html": "",
+            "ranked_records": [],
+            "top_material_id": None,
+            "top_p_match": None,
+            "top_rough_usd": None,
+        }
+
+    model, _ = load_trained_rf()
+    ranked_proj = rank_materials_multi_trade(model, catalog, total_linear, float(ceiling_ft))
+    top = None if ranked_proj.empty else ranked_proj.iloc[0]
+    return {
+        "total_linear_ft": total_linear,
+        "total_wall_area": total_area,
+        "file_count": file_count,
+        "materials_enabled": True,
+        "ranking_mode": "one_row_per_material_type",
+        "ranked_html": ranked_proj.to_html(
+            classes="data", index=False, float_format=lambda x: f"{x:.4f}"
+        ),
+        "ranked_records": ranked_proj.to_dict(orient="records"),
+        "top_material_id": None if top is None else str(top["material_id"]),
+        "top_p_match": None if top is None else float(top["p_match"]),
+        "top_rough_usd": None if top is None else float(top["rough_line_usd"]),
     }

@@ -24,11 +24,11 @@ Built for **CSUN Introduction to Machine Learning (Fall 2026)** by Ido Cohen & S
 
 ## Features
 
-- **Wall detection** on PDF, PNG, JPG, DXF, and vector JSON sheets: Canny + Hough line extraction, a wall graph, and an in-image Random Forest that filters non-wall lines using pseudo-labels
+- **Wall detection** on PDF, PNG, and JPG sheets (DXF and vector JSON are read as line geometry, not image-detected): Canny + Hough line extraction, a wall graph, and an in-image Random Forest that filters non-wall lines using pseudo-labels
 - **Automatic scale per sheet**: regex over PDF text (`1/4" = 1'-0"` style notes), Tesseract OCR on title-block crops for scans, then documented defaults, each with a confidence score
-- **Material ranking**: Decision Tree vs Random Forest (grid-searched) predict which catalog SKU matches the job, one per trade, with a deterministic cost roll-up
-- **Batch uploads**: many files at once, ZIP archives, and whole folders (Flask UI), with a per-sheet "include in bid" toggle
-- **Exports**: high-res wall overlays (PNG/PDF), an Excel estimate, and a populated bid spreadsheet
+- **Material ranking**: a Random Forest predicts which catalog SKU matches the job, one per trade, with a rough cost per line (the Decision Tree vs Random Forest comparison runs in `run_demo.py` and the notebooks)
+- **Batch uploads**: many files at once and ZIP archives (both UIs), whole folders (Flask UI), and a per-sheet "include in bid" toggle (Streamlit)
+- **Exports**: an Excel estimate (both UIs); high-res wall overlays (PNG/PDF) and a populated bid spreadsheet (Streamlit)
 - **Optional Claude vision filter**: with `ANTHROPIC_API_KEY` set, a vision model labels each sheet and crops to the building before takeoff; without it the pipeline runs unchanged
 
 ## Quick start
@@ -80,7 +80,7 @@ pip install streamlit
 python -m streamlit run app.py
 ```
 
-Open **http://127.0.0.1:8501** (use `127.0.0.1`, not `localhost`, if you hit connection errors). Upload a materials catalog first (CSV, DOCX, or PDF), then many drawings at once (PDF, PNG, JPG, JSON, DXF) or `.zip` archives; ceiling height is in the sidebar. [`.streamlit/config.toml`](.streamlit/config.toml) sets headless mode, an 80 MB upload limit, and the app theme.
+Open **http://127.0.0.1:8501** (use `127.0.0.1`, not `localhost`, if you hit connection errors). Upload a materials catalog first (CSV, DOCX, or PDF), then many drawings at once (PDF, PNG, JPG, JSON, DXF) or `.zip` archives; ceiling height is in the sidebar. [`.streamlit/config.toml`](.streamlit/config.toml) sets headless mode, an 80 MB upload limit, and the app theme. Files over 60 MB are rejected during processing (`BPE_MAX_PDF_MB` raises it).
 
 **Flask** — folder + multi-file + ZIP upload:
 

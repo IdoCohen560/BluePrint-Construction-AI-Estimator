@@ -103,6 +103,10 @@ def main() -> None:
                 dpi=web_core.DEFAULT_RASTER_DPI,
             )
         st.session_state["last_run"] = (inputs_key, res)
+        # A new run starts from each sheet's suggestion, not the previous picks.
+        st.session_state["include_in_bid"] = {}
+        for k in [k for k in st.session_state if str(k).startswith("inc_")]:
+            del st.session_state[k]
 
     last = st.session_state.get("last_run")
     if not last or last[0] != inputs_key:
@@ -246,13 +250,14 @@ def main() -> None:
             else:
                 st.caption("No per-file ranking rows for this sheet.")
 
-    proj = res["project"]
     st.subheader("Project totals")
     # Only sum files the user has marked as 'include in bid'
     included = {n for n, v in st.session_state.get("include_in_bid", {}).items() if v}
     incl_files = [fr for fr in res["files"] if fr.get("ok") and fr["filename"] in included]
     incl_lf = sum(fr.get("linear_ft", 0.0) for fr in incl_files)
     incl_wa = sum(fr.get("wall_area", 0.0) for fr in incl_files)
+    # Materials and the Excel export follow the same included sheets as the totals.
+    proj = web_core.project_rollup(res.get("catalog"), incl_lf, incl_wa, len(incl_files), float(ceiling_ft))
     t1, t2 = st.columns(2)
     t1.metric(f"Linear feet ({len(incl_files)} sheet(s) included)", f"{incl_lf:,.2f} ft")
     t2.metric("Rough wall area (one side)", f"{incl_wa:,.1f} sq ft")
